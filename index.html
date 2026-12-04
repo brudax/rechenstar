@@ -180,6 +180,7 @@ table.hist td{padding:5px 4px;border-bottom:1px solid var(--line)}
     <span class="pill" id="hCoins" title="Münzen">🪙 0</span>
     <button class="iconbtn" id="gear" aria-label="Elternbereich (lange drücken)">⚙️<i class="ring"></i></button>
   </div>
+  <div id="hHello" class="bigmsg" style="text-align:left;margin:8px 0 0;font-size:22px"></div>
   <div id="hGoal"></div>
   <div id="hModes"></div>
   <div class="tiles" id="hTiles"></div>
@@ -277,11 +278,15 @@ table.hist td{padding:5px 4px;border-bottom:1px solid var(--line)}
      5. Belohnungen: Feuerwerk, Sticker, Erfolge, Snake
      6. Elternbereich
    ===================================================================== */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 /* ========================= 1. INHALTE ========================= */
 const CONTENT = {
   praise: ['Richtig!', 'Super!', 'Klasse!', 'Spitze!', 'Genau!', 'Toll!', 'Stark!', 'Bingo!'],
+  // {name} wird durch den im Elternbereich hinterlegten Namen ersetzt
+  praiseName: ['Super, {name}!', 'Klasse, {name}!', 'Genau, {name}!', 'Stark, {name}!', 'Spitze, {name}!', 'Toll gemacht, {name}!'],
+  hello: ['Hallo, {name}! 👋', 'Schön, dass du da bist, {name}!', 'Los geht\'s, {name}!'],
+  nameChance: 0.3,
   jokes: [
     ['Was ist orange und läuft durch den Wald?', 'Eine Wanderine.'],
     ['Wie nennt man einen Bumerang, der nicht zurückkommt?', 'Stock.'],
@@ -362,6 +367,7 @@ const DEFAULT_SETTINGS = {
   numTasks:10, timeMode:'off', countdownSec:60, childModeChoice:false,
   thresholdMode:'auto', fastSec:4, superSec:2.5,
   retryWrong:true, secondTry:false, solutionMs:2500, freeChoice:true,
+  childName:'',
   weightEasy1:0.1, weightEasy2:0.6, remainderShare:0.8, adaptive:true, sound:true,
   rewards:{ fireworks:true, stickers:true, jokes:true, snake:true, snakeCost:5 },
   goal:null, messages:[]
@@ -540,6 +546,7 @@ function checkAnswer(task, q, r){
   if(task.type==='divr') return q===task.ans && (r||0)===task.rest;
   return q===task.ans && !r;
 }
+function withName(list){ const n=(data.settings.childName||'').trim(); return n ? list[rnd(list.length)].replace('{name}', n) : null; }
 function solutionText(task){ return task.text+' = '+task.ans+(task.rest?' R '+task.rest:''); }
 
 /* ========================= 4. OBERFLÄCHE ========================= */
@@ -548,6 +555,7 @@ const RENDER = {};
 /* ---------- Start ---------- */
 RENDER.home = function(){
   $('#hCoins').textContent='🪙 '+data.coins;
+  const hi=$('#hHello'); if(!RENDER.home.hello) RENDER.home.hello=withName(CONTENT.hello); hi.textContent=(data.settings.childName||'').trim() ? (RENDER.home.hello||'') : ''; hi.style.display=hi.textContent?'block':'none';
   // Ziel
   const g=data.settings.goal, hg=$('#hGoal');
   if(g && g.target>0){
@@ -701,7 +709,7 @@ function submit(){
   if(ok){
     SND.good();
     c.locked=true; renderTask('good');
-    fb.className='feedback good'; fb.textContent=CONTENT.praise[rnd(CONTENT.praise.length)]+' ✨';
+    fb.className='feedback good'; fb.textContent=((Math.random()<CONTENT.nameChance && withName(CONTENT.praiseName)) || CONTENT.praise[rnd(CONTENT.praise.length)])+' ✨';
     $('#taskText').classList.remove('pop'); void $('#taskText').offsetWidth; $('#taskText').classList.add('pop');
     record(c, c.attempt===1 ? 'ok' : 'half', time, q, rr);
     setTimeout(nextTask, 650);
@@ -813,7 +821,8 @@ function finishRound(){
   // Anzeige
   let h='<div style="margin-top:10px" class="score">'+score+'<span style="font-size:.45em;color:var(--muted)"> / '+N+'</span></div>';
   h+='<div class="stars">'+[0,1,2].map(i=>'<span class="'+(i<stars?'':'off')+'">⭐</span>').join('')+'</div>';
-  const headline = perfect ? 'Alles richtig! 🎉' : frac>=0.8 ? 'Sehr gut gemacht!' : frac>=0.6 ? 'Gut gemacht!' : 'Weiter üben – du schaffst das! 💪';
+  const nm=(S.childName||'').trim(), c_=nm?', '+nm:'';
+  const headline = perfect ? 'Alles richtig'+c_+'! 🎉' : frac>=0.8 ? 'Sehr gut gemacht'+c_+'!' : frac>=0.6 ? 'Gut gemacht'+c_+'!' : 'Weiter üben – du schaffst das'+c_+'! 💪';
   h+='<div class="bigmsg">'+headline+'</div>';
   if(half) h+='<div class="muted">'+half+'× im zweiten Versuch richtig</div>';
   if(r.timeout) h+='<div class="medal">⏰ Zeit abgelaufen – '+answered+' von '+N+' geschafft</div>';
@@ -1139,6 +1148,7 @@ RENDER.parent = function(){
     + sw('freeChoice','„Selbst wählen“ anzeigen','Kind darf Aufgabenart und Reihen selbst zusammenstellen')+'</div>';
 
   // Runde
+  h+='<div class="card psec"><h3>Persönlich</h3><div class="field"><label>Name des Kindes (optional)<br><small class="muted">wird ab und zu zur Ansprache genutzt („Super, …!“). Bleibt nur auf diesem Gerät.</small></label><input type="text" data-set="childName" maxlength="20" placeholder="Name" value="'+esc(S.childName||'')+'"></div></div>';
   h+='<div class="card psec"><h3>Runde</h3>'
     + num('numTasks','Aufgaben pro Runde',3,50)
     + sel('timeMode','Zeitmodus',[['off','ohne Zeit'],['silent','Zeit läuft unsichtbar mit (Blitz-Medaillen)'],['countdown','sichtbarer Countdown']])
@@ -1224,6 +1234,7 @@ function bindParent(){
       if(inp.type==='checkbox') v=inp.checked;
       else if(inp.type==='number'||inp.type==='range'){ v=parseFloat(inp.value); if(isNaN(v)) return; if(inp.min!=='') v=Math.max(+inp.min,v); if(inp.max!=='') v=Math.min(+inp.max,v); }
       else { v=inp.value; if(/^\d+$/.test(v) && typeof getPath(data.settings,path)==='number') v=+v; }
+      if(path==='childName'){ v=String(v).trim().slice(0,20); RENDER.home.hello=null; }
       setPath(data.settings,path,v); save();
       const out=P.querySelector('[data-out="'+path+'"]'); if(out) out.textContent=Math.round(v*100)+'%';
     };
