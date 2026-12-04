@@ -1,6 +1,6 @@
 /* Rechenstar – Offline-Modus.
    Für ein Update: Dateien ersetzen und VERSION unten erhöhen. */
-const VERSION = 'rechenstar-1.0.1';
+const VERSION = 'rechenstar-1.0.2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
